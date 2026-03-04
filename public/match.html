@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вусики-Метч | Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1a1a2e">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        .match-layout {
+            min-height: calc(100vh - 70px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .empty-match {
+            text-align: center;
+            display: none;
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+    <!-- Navbar -->
+    <nav class="navbar" id="navbar">
+        <a href="/" class="navbar-brand">
+            <span class="logo-icon">🐾</span>
+            <div class="logo-text">Лапа <span>Допомоги</span></div>
+        </a>
+        <ul class="navbar-nav" id="desktop-nav">
+            <li><a href="/">Головна</a></li>
+            <li><a href="/animals.html">Тварини</a></li>
+            <li><a href="/match.html" class="active">💖 Вусики-Метч</a></li>
+            <li><a href="/map.html">🗺️ Карта</a></li>
+        </ul>
+        <div style="display:flex; align-items:center; gap:15px; margin-left:auto;">
+            <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+            <div class="navbar-actions" id="nav-actions"></div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="match-layout container">
+
+        <div style="text-align: center; margin-bottom: 2rem; z-index: 10;">
+            <h1 style="font-size: 2.5rem; font-family: var(--font-display);">Вусики-Метч 💖</h1>
+            <p style="color: var(--text-secondary);">Знайдіть пухнастого друга. Свайп вправо — Подобається, свайп вліво
+                — Далі.</p>
+        </div>
+
+        <div class="tinder-wrapper" id="tinder-wrapper">
+            <!-- Cards will be injected here via JS -->
+            <div class="empty-match" id="empty-state">
+                <div style="font-size: 5rem; margin-bottom: 1rem;">🎉</div>
+                <h3>Ви переглянули всіх тваринок!</h3>
+                <p style="color:var(--text-secondary); margin-bottom:1.5rem">Повертайтеся згодом або загляніть до свого
+                    кабінету, щоб побачити тих, кого ви вподобали.</p>
+                <a href="/dashboard-user.html" class="btn btn-primary">Мій кабінет</a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <!-- SweetAlert2 for nice alerts if needed -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/match.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!requireAuth()) return;
+            initMatch();
+        });
+    </script>
+</body>
+
+</html>

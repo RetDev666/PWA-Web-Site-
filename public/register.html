@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Реєстрація — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .auth-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: radial-gradient(ellipse at 70% 30%, rgba(78, 205, 196, 0.1) 0%, transparent 60%), radial-gradient(ellipse at 30% 70%, rgba(255, 107, 53, 0.1) 0%, transparent 60%);
+        }
+
+        .auth-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 520px;
+            padding: 1rem;
+        }
+
+        .auth-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 2.5rem;
+            box-shadow: var(--shadow-lg);
+            animation: scaleIn 0.4s ease;
+        }
+
+        .role-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .role-option {
+            display: none;
+        }
+
+        .role-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 1.2rem 1rem;
+            background: var(--bg-elevated);
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: center;
+        }
+
+        .role-label:hover {
+            border-color: var(--border-accent);
+        }
+
+        .role-option:checked+.role-label {
+            border-color: var(--primary);
+            background: rgba(255, 107, 53, 0.08);
+        }
+
+        .role-icon {
+            font-size: 2rem;
+        }
+
+        .role-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .role-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .strength-bar {
+            height: 4px;
+            background: var(--bg-elevated);
+            border-radius: 2px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        .strength-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s;
+            width: 0;
+        }
+
+        .honeypot {
+            display: none !important;
+        }
+
+        .show-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+    <button class="theme-toggle-btn" aria-label="Toggle Theme"
+        style="position:fixed;top:20px;right:20px;z-index:9999">🌙</button>
+    <div class="auth-bg"></div>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div style="text-align:center;margin-bottom:2rem">
+                <div style="font-size:3rem;display:inline-block" class="animate-float">🐾</div>
+                <div style="font-size:1.5rem;font-weight:800;margin-top:0.5rem">Долучитись до команди</div>
+                <div style="color:var(--text-secondary);font-size:0.9rem">Оберіть свою роль та зареєструйтесь</div>
+            </div>
+
+            <!-- Role selection -->
+            <div style="margin-bottom:1.25rem">
+                <div class="form-label">Ваша роль</div>
+                <div class="role-selector">
+                    <div>
+                        <input type="radio" name="role" id="role-user" value="user" class="role-option" checked>
+                        <label for="role-user" class="role-label">
+                            <span class="role-icon">👤</span>
+                            <span class="role-name">Користувач</span>
+                            <span class="role-desc">Повідомляю про тварин, стежу за ними</span>
+                        </label>
+                    </div>
+                    <div>
+                        <input type="radio" name="role" id="role-volunteer" value="volunteer" class="role-option">
+                        <label for="role-volunteer" class="role-label">
+                            <span class="role-icon">💚</span>
+                            <span class="role-name">Волонтер</span>
+                            <span class="role-desc">Допомагаю тваринам, виїжджаю на заклики</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <form id="reg-form">
+                <!-- Honeypot (anti-bot) -->
+                <input type="text" name="website" class="honeypot" tabindex="-1" autocomplete="off">
+
+                <div class="grid grid-2" style="gap:1rem">
+                    <div class="form-group" style="margin-bottom:0">
+                        <label class="form-label">Ім'я</label>
+                        <input type="text" id="name" class="form-control" placeholder="Ваше ім'я" required
+                            minlength="2">
+                        <div class="form-error" id="name-error"></div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0">
+                        <label class="form-label">Телефон</label>
+                        <input type="tel" id="phone" class="form-control" placeholder="+380...">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top:1rem">
+                    <label class="form-label">Email</label>
+                    <div class="input-group">
+                        <span class="input-icon">📧</span>
+                        <input type="email" id="email" class="form-control" placeholder="ваш@email.ua" required>
+                    </div>
+                    <div class="form-error" id="email-error"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Пароль</label>
+                    <div class="input-group" style="position:relative">
+                        <span class="input-icon">🔒</span>
+                        <input type="password" id="password" class="form-control" placeholder="Мінімум 8 символів"
+                            required oninput="checkStrength(this.value)">
+                        <button type="button" class="show-pass" id="show-pass">👁️</button>
+                    </div>
+                    <div class="strength-bar">
+                        <div class="strength-fill" id="strength-fill"></div>
+                    </div>
+                    <div id="strength-label" style="font-size:0.75rem;margin-top:3px;color:var(--text-muted)"></div>
+                    <div class="form-error" id="pass-error"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Підтвердити пароль</label>
+                    <div class="input-group">
+                        <span class="input-icon">🔒</span>
+                        <input type="password" id="confirm" class="form-control" placeholder="Повторіть пароль"
+                            required>
+                    </div>
+                    <div class="form-error" id="confirm-error"></div>
+                </div>
+
+                <div
+                    style="display:flex;align-items:flex-start;gap:10px;margin-bottom:1.5rem;font-size:0.85rem;color:var(--text-secondary)">
+                    <input type="checkbox" id="agree" style="margin-top:2px;accent-color:var(--primary)" required>
+                    <label for="agree">Погоджуюсь з <a href="#" style="color:var(--primary)">умовами використання</a> та
+                        <a href="#" style="color:var(--primary)">політикою конфіденційності</a></label>
+                </div>
+
+                <div id="form-error"
+                    style="background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.3);border-radius:var(--radius-sm);padding:10px 14px;color:var(--danger);font-size:0.85rem;margin-bottom:1rem;display:none">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:14px" id="submit-btn">
+                    Зареєструватись 🐾
+                </button>
+            </form>
+
+            <p style="text-align:center;color:var(--text-secondary);font-size:0.9rem;margin-top:1.5rem">
+                Вже є акаунт? <a href="/login.html" style="color:var(--primary);font-weight:600">Увійти</a>
+            </p>
+            <p style="text-align:center;margin-top:0.5rem">
+                <a href="/" style="color:var(--text-muted);font-size:0.85rem">← На головну</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        redirectIfLoggedIn();
+
+        document.getElementById('show-pass').addEventListener('click', function () {
+            const inp = document.getElementById('password');
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+            this.textContent = inp.type === 'password' ? '👁️' : '🙈';
+        });
+
+        function checkStrength(val) {
+            let score = 0;
+            if (val.length >= 8) score++;
+            if (/[A-Z]/.test(val)) score++;
+            if (/[0-9]/.test(val)) score++;
+            if (/[^A-Za-z0-9]/.test(val)) score++;
+            const colors = ['', '#FF4757', '#FFA502', '#FFE66D', '#2ED573'];
+            const labels = ['', 'Дуже слабкий', 'Слабкий', 'Нормальний', 'Надійний 🔒'];
+            const fill = document.getElementById('strength-fill');
+            const label = document.getElementById('strength-label');
+            fill.style.width = (score * 25) + '%';
+            fill.style.background = colors[score] || '';
+            label.textContent = labels[score] || '';
+            label.style.color = colors[score] || '';
+        }
+
+        document.getElementById('reg-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            // Honeypot check
+            if (document.querySelector('[name="website"]').value) return;
+
+            const errEl = document.getElementById('form-error');
+            errEl.style.display = 'none';
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirm = document.getElementById('confirm').value;
+            const phone = document.getElementById('phone').value.trim();
+            const role = document.querySelector('input[name="role"]:checked').value;
+
+            if (password !== confirm) {
+                document.getElementById('confirm-error').textContent = 'Паролі не співпадають';
+                document.getElementById('confirm-error').classList.add('show');
+                return;
+            }
+            document.getElementById('confirm-error').classList.remove('show');
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'Реєстрація...';
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password, role, phone })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.error || 'Помилка реєстрації';
+                    errEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = 'Зареєструватись 🐾';
+                    return;
+                }
+                Auth.setTokens(data.access, data.refresh);
+                Auth.setUser(data.user);
+                showToast(`Вітаємо, ${data.user.name}! 🐾`, 'success');
+                setTimeout(() => {
+                    const dash = { volunteer: '/dashboard-volunteer.html', user: '/dashboard-user.html' };
+                    window.location.href = dash[data.user.role] || '/';
+                }, 700);
+            } catch {
+                errEl.textContent = 'Помилка з\'єднання. Перевірте чи запущений сервер.';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Зареєструватись 🐾';
+            }
+        });
+    </script>
+</body>
+
+</html>

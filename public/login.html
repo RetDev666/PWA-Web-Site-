@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Увійти — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .auth-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: radial-gradient(ellipse at 30% 50%, rgba(255, 107, 53, 0.12) 0%, transparent 60%),
+                radial-gradient(ellipse at 70% 50%, rgba(78, 205, 196, 0.08) 0%, transparent 60%);
+        }
+
+        .auth-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 440px;
+            padding: 1rem;
+        }
+
+        .auth-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 2.5rem;
+            box-shadow: var(--shadow-lg);
+            animation: scaleIn 0.4s ease;
+        }
+
+        .auth-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .auth-logo {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+        }
+
+        .auth-sub {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+
+        .show-pass {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1rem;
+            z-index: 2;
+        }
+
+        .show-pass:hover {
+            color: var(--text-primary);
+        }
+
+        .floating-paw {
+            position: fixed;
+            pointer-events: none;
+            font-size: 2rem;
+            opacity: 0.05;
+            animation: float 8s ease-in-out infinite;
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+    <button class="theme-toggle-btn" aria-label="Toggle Theme"
+        style="position:fixed;top:20px;right:20px;z-index:9999">🌙</button>
+    <div class="auth-bg"></div>
+    <div class="floating-paw" style="top:10%;left:5%;animation-delay:0s">🐾</div>
+    <div class="floating-paw" style="top:70%;right:8%;animation-delay:3s;font-size:3rem">🐾</div>
+    <div class="floating-paw" style="bottom:10%;left:20%;animation-delay:6s">🐾</div>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="auth-logo animate-float" style="display:inline-block">🐾</div>
+                <div class="auth-title">Ласкаво просимо</div>
+                <div class="auth-sub">Увійдіть до свого кабінету</div>
+            </div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <div class="input-group">
+                        <span class="input-icon">📧</span>
+                        <input type="email" id="email" class="form-control" placeholder="ваш@email.ua" required>
+                    </div>
+                    <div class="form-error" id="email-error"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Пароль</label>
+                    <div class="input-group" style="position:relative">
+                        <span class="input-icon">🔒</span>
+                        <input type="password" id="password" class="form-control" placeholder="Ваш пароль" required>
+                        <button type="button" class="show-pass" id="show-pass">👁️</button>
+                    </div>
+                    <div class="form-error" id="pass-error"></div>
+                </div>
+
+                <div id="form-error"
+                    style="background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.3);border-radius:var(--radius-sm);padding:10px 14px;color:var(--danger);font-size:0.85rem;margin-bottom:1rem;display:none">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:14px" id="submit-btn">
+                    Увійти 🐾
+                </button>
+            </form>
+
+            <div class="divider-text" style="margin-top:1.5rem">або</div>
+
+            <div
+                style="background:var(--bg-elevated);border-radius:var(--radius-sm);padding:12px;margin-top:1rem;font-size:0.82rem;color:var(--text-secondary)">
+                <div style="font-weight:600;margin-bottom:6px;color:var(--text-primary)">🔑 Тестові акаунти:</div>
+                <div>👑 Адмін: <code style="color:var(--primary)">admin@lapa.ua</code> / <code
+                        style="color:var(--primary)">Admin1234!</code></div>
+            </div>
+
+            <p style="text-align:center;color:var(--text-secondary);font-size:0.9rem;margin-top:1.5rem">
+                Немає акаунту? <a href="/register.html" style="color:var(--primary);font-weight:600">Зареєструватись</a>
+            </p>
+            <p style="text-align:center;margin-top:0.5rem">
+                <a href="/" style="color:var(--text-muted);font-size:0.85rem">← На головну</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        redirectIfLoggedIn();
+
+        document.getElementById('show-pass').addEventListener('click', function () {
+            const inp = document.getElementById('password');
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+            this.textContent = inp.type === 'password' ? '👁️' : '🙈';
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submit-btn');
+            const errEl = document.getElementById('form-error');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Завантаження...';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: document.getElementById('email').value.trim(),
+                        password: document.getElementById('password').value
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.error || 'Помилка входу';
+                    errEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = 'Увійти 🐾';
+                    return;
+                }
+                Auth.setTokens(data.access, data.refresh);
+                Auth.setUser(data.user);
+                showToast(`Привіт, ${data.user.name}! 🐾`, 'success');
+                setTimeout(() => {
+                    const dash = { admin: '/dashboard-admin.html', volunteer: '/dashboard-volunteer.html', user: '/dashboard-user.html' };
+                    window.location.href = dash[data.user.role] || '/';
+                }, 600);
+            } catch {
+                errEl.textContent = 'Помилка з\'єднання. Перевірте чи запущений сервер.';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = 'Увійти 🐾';
+            }
+        });
+    </script>
+</body>
+
+</html>

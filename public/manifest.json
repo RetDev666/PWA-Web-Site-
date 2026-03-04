@@ -1,0 +1,70 @@
+{
+    "name": "Лапа Допомоги",
+    "short_name": "Лапа",
+    "description": "Платформа для порятунку бездомних тварин. Знайдіть друга, станьте волонтером або зробіть пожертву.",
+    "lang": "uk",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#0f0f1a",
+    "theme_color": "#FF6B35",
+    "categories": [
+        "social",
+        "lifestyle"
+    ],
+    "icons": [
+        {
+            "src": "/icons/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "SOS Допомога",
+            "short_name": "SOS",
+            "description": "Повідомити про тварину в небезпеці",
+            "url": "/sos.html",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Тварини",
+            "short_name": "Тварини",
+            "description": "Переглянути всіх тварин",
+            "url": "/animals.html",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Карта",
+            "short_name": "Карта",
+            "description": "Інтерактивна карта тварин",
+            "url": "/map.html",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
+    ],
+    "screenshots": [],
+    "prefer_related_applications": false
+}

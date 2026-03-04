@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Кабінет Волонтера — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        /* Fix: no global navbar in dashboards, remove 70px offset */
+        .dashboard-layout {
+            padding-top: 0 !important;
+        }
+
+        .sidebar {
+            top: 0 !important;
+        }
+
+        .task-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            transition: var(--transition);
+        }
+
+        .task-card:hover {
+            border-color: var(--border-accent);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .task-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+
+        .log-entry {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.85rem;
+            display: flex;
+            gap: 12px;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar" id="sidebar">
+            <div style="padding:1rem 1.5rem;margin-bottom:1rem;border-bottom:1px solid var(--border)">
+                <a href="/" style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem">🐾 Лапа
+                    <span style="color:var(--secondary)">Допомоги</span></a>
+            </div>
+            <div class="sidebar-section-label">Волонтер</div>
+            <ul class="sidebar-nav">
+                <li><a href="#overview" class="active" onclick="showSection('overview')"><span
+                            class="nav-icon">🏠</span> Огляд</a></li>
+                <li><a href="#animals" onclick="showSection('animals')"><span class="nav-icon">🐾</span> Тварини</a>
+                </li>
+                <li><a href="#requests" onclick="showSection('requests')"><span class="nav-icon">📋</span> Заявки</a>
+                </li>
+                <li><a href="#my-tasks" onclick="showSection('my-tasks')"><span class="nav-icon">✅</span> Мої
+                        завдання</a></li>
+            </ul>
+            <div class="sidebar-section-label">Дії</div>
+            <ul class="sidebar-nav">
+                <li><a href="/animals.html"><span class="nav-icon">🔍</span> Каталог</a></li>
+                <li><a href="/map.html"><span class="nav-icon">🗺️</span> Карта</a></li>
+                <li><a href="/sos.html"><span class="nav-icon">🆘</span> SOS</a></li>
+                <li><a href="#" onclick="logout()"><span class="nav-icon">🚪</span> Вийти</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <nav
+                style="position:sticky;top:0;background:var(--bg-dark);border-bottom:1px solid var(--border);z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:64px">
+                <div style="font-weight:700" id="section-title">🤝 Кабінет Волонтера</div>
+                <div style="display:flex;align-items:center;gap:12px">
+                    <span class="badge badge-teal">Волонтер</span>
+                    <span id="user-name" style="font-weight:600"></span>
+                    <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+                    <div id="nav-actions"></div>
+                </div>
+            </nav>
+
+            <!-- OVERVIEW -->
+            <div id="section-overview" class="page-section" style="padding:1.5rem 0">
+                <div
+                    style="background:linear-gradient(135deg,rgba(78,205,196,0.15),rgba(83,82,237,0.08));border:1px solid rgba(78,205,196,0.3);border-radius:var(--radius-lg);padding:1.5rem 2rem;margin-bottom:2rem;display:flex;align-items:center;gap:1rem">
+                    <div style="font-size:2.5rem">💚</div>
+                    <div>
+                        <div style="font-size:1.2rem;font-weight:700">Привіт, <span id="welcome-name">Волонтере</span>!
+                        </div>
+                        <div style="color:var(--text-secondary);font-size:0.9rem">Ви рятуєте життя своєю роботою 🐾
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-4" style="gap:1rem;margin-bottom:2rem">
+                    <div class="stat-card orange">
+                        <div class="stat-icon">🆘</div>
+                        <div class="stat-value" id="sos-count">0</div>
+                        <div class="stat-label">SOS тварин</div>
+                    </div>
+                    <div class="stat-card teal">
+                        <div class="stat-icon">💊</div>
+                        <div class="stat-value" id="care-count">0</div>
+                        <div class="stat-label">На лікуванні</div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-icon">🏠</div>
+                        <div class="stat-value" id="adopted-count">0</div>
+                        <div class="stat-label">Усиновлені</div>
+                    </div>
+                    <div class="stat-card red" style="cursor:pointer" onclick="showSection('animals')">
+                        <div class="stat-icon">📋</div>
+                        <div class="stat-value" id="pending-requests">0</div>
+                        <div class="stat-label">Нових заявок</div>
+                    </div>
+                </div>
+                <h3 style="font-weight:700;margin-bottom:1rem">🆘 Термінові SOS випадки</h3>
+                <div id="sos-list" class="grid grid-auto"></div>
+            </div>
+
+            <!-- ANIMALS -->
+            <div id="section-animals" class="page-section" style="display:none;padding:1.5rem 0">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+                    <h3 style="font-weight:700">🐾 Управління тваринами</h3>
+                    <div style="display:flex;gap:8px">
+                        <select class="form-control" id="filter-status" style="width:auto" onchange="loadAnimals()">
+                            <option value="">Всі статуси</option>
+                            <option value="found">Знайдені</option>
+                            <option value="in_care">На лікуванні</option>
+                            <option value="sos">🆘 SOS</option>
+                            <option value="adopted">Усиновлені</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Тварина</th>
+                                <th>Локація</th>
+                                <th>Статус</th>
+                                <th>Дата</th>
+                                <th>Дії</th>
+                            </tr>
+                        </thead>
+                        <tbody id="animals-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- REQUESTS -->
+            <div id="section-requests" class="page-section" style="display:none;padding:1.5rem 0">
+                <h3 style="font-weight:700;margin-bottom:1.5rem">📋 Заявки</h3>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Тип</th>
+                                <th>Опис</th>
+                                <th>Звернувся</th>
+                                <th>Статус</th>
+                                <th>Дії</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vol-requests-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MY TASKS -->
+            <div id="section-my-tasks" class="page-section" style="display:none;padding:1.5rem 0">
+                <h3 style="font-weight:700;margin-bottom:1.5rem">✅ Мої активні завдання</h3>
+                <div id="my-tasks-list" class="grid grid-auto"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Update Status Modal -->
+    <div class="modal-overlay" id="update-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">Оновити статус тварини</div>
+                <button class="modal-close" onclick="closeModal('update-modal')">✕</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Новий статус</label>
+                <select class="form-control" id="new-status">
+                    <option value="found">Знайдена</option>
+                    <option value="in_care">На лікуванні</option>
+                    <option value="adopted">Усиновлена</option>
+                    <option value="sos">SOS!</option>
+                </select>
+            </div>
+            <input type="hidden" id="update-animal-id">
+            <button class="btn btn-primary" onclick="submitStatusUpdate()">Зберегти</button>
+        </div>
+    </div>
+
+    <button class="sos-btn" id="sos-btn">SOS!</button>
+    <div id="toast-container"></div>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        requireAuth(['volunteer']);
+        const user = Auth.getUser();
+        document.getElementById('welcome-name').textContent = user?.name || '';
+        document.getElementById('user-name').textContent = user?.name || '';
+
+        const sections = ['overview', 'animals', 'requests', 'my-tasks'];
+        function showSection(name) {
+            sections.forEach(s => document.getElementById(`section-${s}`).style.display = s === name ? 'block' : 'none');
+            document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
+            document.querySelector(`[href="#${name}"]`)?.classList.add('active');
+            const titles = { overview: '🤝 Кабінет Волонтера', animals: '🐾 Тварини', requests: '📋 Заявки', 'my-tasks': '✅ Мої завдання' };
+            document.getElementById('section-title').textContent = titles[name] || '';
+            if (name === 'animals') loadAnimals();
+            if (name === 'requests') loadRequests();
+            if (name === 'my-tasks') loadMyTasks();
+        }
+
+        async function loadOverview() {
+            try {
+                const stats = await (await fetch('/api/stats')).json();
+                document.getElementById('sos-count').textContent = stats.sos;
+                document.getElementById('care-count').textContent = stats.inCare;
+                document.getElementById('adopted-count').textContent = stats.adopted;
+                const reqs = await (await apiFetch('/requests')).json();
+                document.getElementById('pending-requests').textContent = reqs.filter(r => r.status === 'pending').length;
+                // SOS animals
+                const animals = await (await fetch('/api/animals?status=sos')).json();
+                const sosList = document.getElementById('sos-list');
+                if (!animals.length) { sosList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><div class="empty-state-desc">Наразі немає SOS випадків</div></div>'; return; }
+                sosList.innerHTML = animals.map(a => `
+      <div class="task-card" style="border-color:rgba(255,71,87,0.4)">
+        <div class="task-card-header">
+          <div>${getSpeciesIcon(a.species)} <strong>${a.name || 'Безіменна'}</strong></div>
+          <span class="badge badge-red">🆘 SOS</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:0.75rem">📍 ${a.location || '—'}</div>
+        <div style="font-size:0.85rem;margin-bottom:1rem">${a.description || '—'}</div>
+        <button class="btn btn-secondary btn-sm" onclick="assignMe('${a.id}')">✋ Взяти завдання</button>
+      </div>`).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadAnimals() {
+            const tbody = document.getElementById('animals-tbody');
+            const status = document.getElementById('filter-status').value;
+            try {
+                const url = '/api/animals' + (status ? `?status=${status}` : '');
+                const animals = await (await fetch(url)).json();
+                if (!animals.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:2rem">Тварин не знайдено</td></tr>'; return; }
+                tbody.innerHTML = animals.map(a => `<tr>
+      <td><div style="display:flex;align-items:center;gap:8px">${getSpeciesIcon(a.species)} <div><div style="font-weight:600">${a.name || 'Безіменна'}</div><div style="font-size:0.8rem;color:var(--text-secondary)">${a.breed || a.species}</div></div></div></td>
+      <td style="color:var(--text-secondary)">${a.location || '—'}</td>
+      <td><span class="badge ${getStatusBadgeClass(a.status)}">${getStatusName(a.status)}</span></td>
+      <td style="color:var(--text-secondary)">${formatDate(a.created_at)}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="openUpdateModal('${a.id}','${a.status}')">✏️ Статус</button></td>
+    </tr>`).join('');
+            } catch { }
+        }
+
+        async function loadRequests() {
+            const tbody = document.getElementById('vol-requests-tbody');
+            try {
+                const reqs = await (await apiFetch('/requests')).json();
+                if (!reqs.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:2rem">Заявок немає</td></tr>'; return; }
+                const typeN = { report: 'Повідомлення', adopt: 'Усиновлення', volunteer: 'Волонтерство' };
+                const statN = { pending: 'Очікує', in_progress: 'В роботі', resolved: 'Вирішено', rejected: 'Відхилено' };
+                const statC = { pending: 'badge-yellow', in_progress: 'badge-blue', resolved: 'badge-green', rejected: 'badge-red' };
+                tbody.innerHTML = reqs.map(r => `<tr>
+      <td><span class="badge badge-orange">${typeN[r.type] || r.type}</span></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${r.description}</td>
+      <td>${r.user_name || '—'}</td>
+      <td><span class="badge ${statC[r.status]}">${statN[r.status]}</span></td>
+      <td>
+        ${r.status === 'pending' ? `<button class="btn btn-secondary btn-sm" onclick="takeRequest('${r.id}')">✋ Взяти</button>` : ''}
+        ${r.status === 'in_progress' && r.volunteer_id === user.id ? `<button class="btn btn-success btn-sm" onclick="resolveRequest('${r.id}')">✅ Готово</button>` : ''}
+      </td>
+    </tr>`).join('');
+            } catch { }
+        }
+
+        async function loadMyTasks() {
+            const list = document.getElementById('my-tasks-list');
+            try {
+                const animals = await (await fetch('/api/animals')).json();
+                const mine = animals.filter(a => a.volunteer_id === user.id);
+                if (!mine.length) { list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div><div class="empty-state-desc">Немає активних завдань</div></div>'; return; }
+                list.innerHTML = mine.map(a => `
+      <div class="task-card">
+        <div class="task-card-header">
+          <div>${getSpeciesIcon(a.species)} <strong>${a.name || 'Безіменна'}</strong></div>
+          <span class="badge ${getStatusBadgeClass(a.status)}">${getStatusName(a.status)}</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:0.75rem">📍 ${a.location || '—'}</div>
+        <button class="btn btn-primary btn-sm" onclick="openUpdateModal('${a.id}','${a.status}')">✏️ Оновити статус</button>
+      </div>`).join('');
+            } catch { }
+        }
+
+        function openUpdateModal(id, status) {
+            document.getElementById('update-animal-id').value = id;
+            document.getElementById('new-status').value = status;
+            openModal('update-modal');
+        }
+
+        async function submitStatusUpdate() {
+            const id = document.getElementById('update-animal-id').value;
+            const status = document.getElementById('new-status').value;
+            try {
+                const res = await apiFetch(`/animals/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status, volunteer_id: user.id }) });
+                if (res.ok) { showToast('Статус оновлено ✅', 'success'); closeModal('update-modal'); loadOverview(); if (document.getElementById('section-animals').style.display !== 'none') loadAnimals(); }
+                else { const d = await res.json(); showToast(d.error, 'error'); }
+            } catch { showToast('Помилка', 'error'); }
+        }
+
+        async function assignMe(id) {
+            const res = await apiFetch(`/animals/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'in_care', volunteer_id: user.id }) });
+            if (res.ok) { showToast('Завдання взято! 💚', 'success'); loadOverview(); }
+        }
+
+        async function takeRequest(id) {
+            const res = await apiFetch(`/requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'in_progress' }) });
+            if (res.ok) { showToast('Заявку взято в роботу', 'success'); loadRequests(); }
+        }
+
+        async function resolveRequest(id) {
+            const res = await apiFetch(`/requests/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'resolved' }) });
+            if (res.ok) { showToast('Заявку vирішено! ✅', 'success'); loadRequests(); }
+        }
+
+        loadOverview();
+    </script>
+</body>
+
+</html>

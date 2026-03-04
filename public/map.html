@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🗺️ Карта порятунку — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        .map-layout {
+            display: flex;
+            height: calc(100vh - 70px);
+        }
+
+        #map {
+            flex: 1;
+            z-index: 1;
+        }
+
+        .map-sidebar {
+            width: 340px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .map-sidebar-header {
+            padding: 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .map-sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .map-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .map-item:hover {
+            background: var(--bg-elevated);
+        }
+
+        .map-item.active {
+            background: rgba(255, 107, 53, 0.08);
+            border-left: 3px solid var(--primary);
+        }
+
+        .map-item-icon {
+            font-size: 1.5rem;
+            width: 36px;
+            text-align: center;
+        }
+
+        .map-filter {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .filter-chip {
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1.5px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            transition: var(--transition-fast);
+        }
+
+        .filter-chip.active {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        .legend {
+            padding: 1rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 0.82rem;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: var(--bg-card) !important;
+            border: 1px solid var(--border) !important;
+            color: var(--text-primary) !important;
+            border-radius: var(--radius) !important;
+            box-shadow: var(--shadow-lg) !important;
+        }
+
+        .leaflet-popup-tip {
+            background: var(--bg-card) !important;
+        }
+
+        @media(max-width:768px) {
+            .map-sidebar {
+                display: none;
+            }
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <a href="/" class="navbar-brand"><span class="logo-icon">🐾</span>
+            <div class="logo-text">Лапа <span>Допомоги</span></div>
+        </a>
+        <ul class="navbar-nav">
+            <li><a href="/">Головна</a></li>
+            <li><a href="/animals.html">Тварини</a></li>
+            <li><a href="/map.html" class="active">🗺️ Карта</a></li>
+            <li><a href="/sos.html">🆘 SOS</a></li>
+        </ul>
+        <div style="display:flex; align-items:center; gap:15px; margin-left:auto;">
+            <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+            <div class="navbar-actions" id="nav-actions"></div>
+        </div>
+    </nav>
+
+    <div class="page-wrapper" style="padding:0">
+        <div class="map-layout">
+            <!-- Sidebar -->
+            <div class="map-sidebar">
+                <div class="map-sidebar-header">
+                    <div style="font-weight:700;font-size:1rem;margin-bottom:0.75rem">🗺️ Карта порятунку</div>
+                    <input type="text" class="form-control" id="map-search" placeholder="🔍 Пошук за клічкою..."
+                        oninput="filterMapList()" style="margin-bottom:0.75rem">
+                    <div class="map-filter">
+                        <button class="filter-chip active" data-status="">Всі</button>
+                        <button class="filter-chip" data-status="found" style="--c:#FFA502">🟡 Знайдені</button>
+                        <button class="filter-chip" data-status="in_care" style="--c:#5352ED">🔵 Лікування</button>
+                        <button class="filter-chip" data-status="sos" style="--c:#FF4757">🔴 SOS</button>
+                        <button class="filter-chip" data-status="adopted" style="--c:#2ED573">🟢 Всиновлені</button>
+                    </div>
+                </div>
+                <div class="map-sidebar-content" id="map-list"></div>
+                <div class="legend">
+                    <div
+                        style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:8px">
+                        Легенда</div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background:#FFA502"></div> Знайдена тварина
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background:#5352ED"></div> На лікуванні
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background:#FF4757;animation:sosPulse 1s infinite"></div> SOS!
+                        Критично
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background:#2ED573"></div> Усиновлена
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <button class="sos-btn" id="sos-btn">SOS!</button>
+    <div id="toast-container"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        // Init Leaflet map
+        const map = L.map('map', { center: [49.5, 31.5], zoom: 6 });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors, © CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+
+        const statusColors = { found: '#FFA502', in_care: '#5352ED', sos: '#FF4757', adopted: '#2ED573', lost: '#8B949E' };
+        const markers = [];
+        let allAnimals = [];
+        let activeFilter = '';
+
+        function createIcon(status) {
+            const color = statusColors[status] || '#FF6B35';
+            const isSOSOrFound = status === 'sos';
+            return L.divIcon({
+                html: `<div style="
+      width:${isSOSOrFound ? '20px' : '16px'};
+      height:${isSOSOrFound ? '20px' : '16px'};
+      background:${color};
+      border-radius:50%;
+      border:3px solid rgba(255,255,255,0.8);
+      box-shadow:0 0 ${isSOSOrFound ? '12px' : ' 6px'} ${color};
+      ${isSOSOrFound ? 'animation:sosPulse 1s infinite;' : ''}
+    "></div>`,
+                iconSize: [isSOSOrFound ? 20 : 16, isSOSOrFound ? 20 : 16],
+                className: ''
+            });
+        }
+
+        function addMarkers(animals) {
+            markers.forEach(m => map.removeLayer(m));
+            markers.length = 0;
+            const bounds = [];
+            animals.forEach(a => {
+                if (!a.latitude || !a.longitude) return;
+                const marker = L.marker([a.latitude, a.longitude], { icon: createIcon(a.status) }).addTo(map);
+                marker.bindPopup(`
+      <div style="min-width:200px">
+        <div style="font-size:1.3rem;margin-bottom:4px">${getSpeciesIcon(a.species)} <strong>${a.name || 'Безіменна'}</strong></div>
+        <div style="margin-bottom:6px"><span class="badge ${getStatusBadgeClass(a.status)}">${getStatusName(a.status)}</span></div>
+        ${a.location ? `<div style="color:#8B949E;font-size:0.8rem;margin-bottom:4px">📍 ${a.location}</div>` : ''}
+        ${a.description ? `<div style="font-size:0.85rem;margin-bottom:8px">${a.description.substring(0, 100)}...</div>` : ''}
+        <a href="/animals.html" style="display:inline-block;background:linear-gradient(135deg,#FF6B35,#FF4757);color:white;padding:6px 14px;border-radius:6px;font-size:0.8rem;font-weight:600;text-decoration:none">Докладніше →</a>
+      </div>
+    `);
+                marker.animalId = a.id;
+                markers.push(marker);
+                bounds.push([a.latitude, a.longitude]);
+            });
+            if (bounds.length > 0 && bounds.length <= 20) {
+                try { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 }); } catch { }
+            }
+        }
+
+        function renderMapList(animals) {
+            const list = document.getElementById('map-list');
+            if (!animals.length) {
+                list.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted)">Тварин не знайдено</div>';
+                return;
+            }
+            list.innerHTML = animals.map(a => `
+    <div class="map-item" id="list-${a.id}" onclick="focusAnimal('${a.id}','${a.latitude || 0}','${a.longitude || 0}')">
+      <div class="map-item-icon">${getSpeciesIcon(a.species)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.name || 'Безіменна'}</div>
+        <div style="color:var(--text-secondary);font-size:0.75rem">${a.location || 'Локація невідома'}</div>
+      </div>
+      <div style="width:8px;height:8px;border-radius:50%;background:${statusColors[a.status] || '#FF6B35'};flex-shrink:0;${a.status === 'sos' ? 'animation:sosPulse 1s infinite;' : ''}"></div>
+    </div>`).join('');
+        }
+
+        function focusAnimal(id, lat, lng) {
+            document.querySelectorAll('.map-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`list-${id}`)?.classList.add('active');
+            if (lat != 0 && lng != 0) {
+                map.flyTo([lat, lng], 14, { duration: 1 });
+                const marker = markers.find(m => m.animalId === id);
+                if (marker) setTimeout(() => marker.openPopup(), 1200);
+            }
+        }
+
+        function filterMapList() {
+            const q = document.getElementById('map-search').value.toLowerCase();
+            const filtered = allAnimals.filter(a => {
+                if (activeFilter && a.status !== activeFilter) return false;
+                if (q && !(a.name || '').toLowerCase().includes(q) && !(a.location || '').toLowerCase().includes(q)) return false;
+                return true;
+            });
+            renderMapList(filtered);
+            addMarkers(filtered);
+        }
+
+        // Filter chips
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                activeFilter = chip.dataset.status;
+                filterMapList();
+            });
+        });
+
+        async function loadMap() {
+            try {
+                const res = await fetch('/api/animals');
+                allAnimals = await res.json();
+                renderMapList(allAnimals);
+                addMarkers(allAnimals);
+                // Show count
+                const withCoords = allAnimals.filter(a => a.latitude && a.longitude).length;
+                if (withCoords < allAnimals.length) {
+                    // Add demo coords for animals without them (Kiev area)
+                    const demoCoords = [[50.45, 30.52], [50.48, 30.62], [50.38, 30.65], [50.43, 30.39], [49.99, 36.23]];
+                    let ci = 0;
+                    addMarkers(allAnimals.map(a => {
+                        if (a.latitude && a.longitude) return a;
+                        const c = demoCoords[ci++ % demoCoords.length];
+                        return { ...a, latitude: c[0] + (Math.random() - 0.5) * 0.05, longitude: c[1] + (Math.random() - 0.5) * 0.05 };
+                    }));
+                }
+            } catch { document.getElementById('map-list').innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted)">Сервер недоступний</div>'; }
+        }
+
+        loadMap();
+    </script>
+</body>
+
+</html>

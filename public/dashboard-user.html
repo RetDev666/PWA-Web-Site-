@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мій кабінет — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        /* Fix: no global navbar in dashboards, remove 70px offset */
+        .dashboard-layout {
+            padding-top: 0 !important;
+        }
+
+        .sidebar {
+            top: 0 !important;
+        }
+
+        .welcome-banner {
+            background: linear-gradient(135deg, rgba(255, 107, 53, 0.15), rgba(78, 205, 196, 0.08));
+            border: 1px solid var(--border-accent);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem 2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .welcome-banner::before {
+            content: '🐾';
+            position: absolute;
+            right: -10px;
+            top: -10px;
+            font-size: 6rem;
+            opacity: 0.07;
+        }
+
+        .animal-form {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+        }
+
+        @media(max-width:768px) {
+            .sidebar {
+                display: none
+            }
+
+            .main-content {
+                margin-left: 0 !important
+            }
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+    <div class="dashboard-layout">
+        <aside class="sidebar" id="sidebar">
+            <div style="padding:1rem 1.5rem;margin-bottom:1rem;border-bottom:1px solid var(--border)">
+                <a href="/" style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.1rem">
+                    <span>🐾</span> Лапа <span style="color:var(--primary)">Допомоги</span>
+                </a>
+            </div>
+            <div class="sidebar-section-label">Головне</div>
+            <ul class="sidebar-nav">
+                <li><a href="#overview" class="active" onclick="showSection('overview')"><span
+                            class="nav-icon">🏠</span> Огляд</a></li>
+                <li><a href="#my-animals" onclick="showSection('my-animals')"><span class="nav-icon">🐾</span> Мої
+                        тварини</a></li>
+                <li><a href="#likes" onclick="showSection('likes')"><span class="nav-icon">💖</span> Симпатії</a></li>
+                <li><a href="#report" onclick="showSection('report')"><span class="nav-icon">📝</span> Повідомити</a>
+                </li>
+                <li><a href="#requests" onclick="showSection('requests')"><span class="nav-icon">📋</span> Мої
+                        запити</a></li>
+            </ul>
+            <div class="sidebar-section-label">Акаунт</div>
+            <ul class="sidebar-nav">
+                <li><a href="#profile" onclick="showSection('profile')"><span class="nav-icon">👤</span> Профіль</a>
+                </li>
+                <li><a href="/animals.html"><span class="nav-icon">🔍</span> Каталог тварин</a></li>
+                <li><a href="/map.html"><span class="nav-icon">🗺️</span> Карта</a></li>
+                <li><a href="#" onclick="logout()"><span class="nav-icon">🚪</span> Вийти</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- Navbar -->
+            <nav class="navbar"
+                style="position:sticky;top:0;background:var(--bg-dark);border-bottom:1px solid var(--border);z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:64px;border-radius:0">
+                <div style="font-weight:700" id="section-title">📊 Мій кабінет</div>
+                <div style="display:flex;align-items:center;gap:12px">
+                    <span class="badge badge-orange" id="user-role-badge">Користувач</span>
+                    <span id="user-name" style="font-weight:600"></span>
+                    <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+                    <div id="nav-actions"></div>
+                </div>
+            </nav>
+
+            <!-- OVERVIEW SECTION -->
+            <div id="section-overview" class="page-section" style="padding:1.5rem 0">
+                <div class="welcome-banner">
+                    <div style="font-size:2.5rem">👋</div>
+                    <div>
+                        <div style="font-size:1.2rem;font-weight:700">Привіт, <span id="welcome-name">...</span>!</div>
+                        <div style="color:var(--text-secondary);font-size:0.9rem">Дякуємо що допомагаєте тваринам 💙
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-3" style="gap:1.5rem;margin-bottom:2rem">
+                    <div class="stat-card orange">
+                        <div class="stat-icon">🐾</div>
+                        <div class="stat-value" id="my-reports">0</div>
+                        <div class="stat-label">Мої повідомлення</div>
+                    </div>
+                    <div class="stat-card teal">
+                        <div class="stat-icon">📋</div>
+                        <div class="stat-value" id="my-requests-count">0</div>
+                        <div class="stat-label">Мої запити</div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-icon">✅</div>
+                        <div class="stat-value" id="resolved-count">0</div>
+                        <div class="stat-label">Вирішених запитів</div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between">
+                    <h3 style="font-weight:700">Нещодавні тварини</h3>
+                    <a href="/animals.html" class="btn btn-outline btn-sm">Всі тварини →</a>
+                </div>
+                <div class="grid grid-auto" id="recent-animals-grid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🐾</div>
+                        <div class="empty-state-desc">Завантаження...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MY ANIMALS SECTION -->
+            <div id="section-my-animals" class="page-section" style="display:none;padding:1.5rem 0">
+                <h3 style="font-weight:700;margin-bottom:1.5rem">🐾 Тварини які я повідомив</h3>
+                <div class="grid grid-auto" id="my-animals-grid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🐾</div>
+                        <div class="empty-state-desc">Завантаження...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MY LIKES SECTION -->
+            <div id="section-likes" class="page-section" style="display:none;padding:1.5rem 0">
+                <h3 style="font-weight:700;margin-bottom:1.5rem">💖 Мої симпатії (Вусики-Метч)</h3>
+                <div class="grid grid-auto" id="my-likes-grid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❤️</div>
+                        <div class="empty-state-desc">Завантаження...</div>
+                    </div>
+                </div>
+            </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- REPORT SECTION -->
+    <div id="section-report" class="page-section" style="display:none;padding:1.5rem 0">
+        <h3 style="font-weight:700;margin-bottom:1.5rem">📝 Повідомити про тварину</h3>
+        <div class="animal-form">
+            <form id="report-form">
+                <div class="grid grid-2" style="gap:1rem">
+                    <div class="form-group">
+                        <label class="form-label">Вид тварини *</label>
+                        <select class="form-control" id="r-species" required>
+                            <option value="">Оберіть вид</option>
+                            <option value="dog">🐶 Собака</option>
+                            <option value="cat">🐱 Кіт/Кішка</option>
+                            <option value="bird">🐦 Птах</option>
+                            <option value="rabbit">🐰 Кролик</option>
+                            <option value="other">🦎 Інше</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Кличка (якщо відома)</label>
+                        <input type="text" class="form-control" id="r-name" placeholder="Кличка або опис">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Порода</label>
+                        <input type="text" class="form-control" id="r-breed" placeholder="Порода тварини">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Стать</label>
+                        <select class="form-control" id="r-gender">
+                            <option value="">Не відомо</option>
+                            <option value="male">♂ Самець</option>
+                            <option value="female">♀ Самиця</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Місце знахідки *</label>
+                    <input type="text" class="form-control" id="r-location" placeholder="Місто, вулиця, орієнтир"
+                        required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Опис ситуації *</label>
+                    <textarea class="form-control" id="r-desc" rows="4"
+                        placeholder="Опишіть стан тварини, де саме знайшли, особливі ознаки..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Контактний телефон</label>
+                    <input type="tel" class="form-control" id="r-contact" placeholder="+380...">
+                </div>
+                <button type="submit" class="btn btn-primary" id="report-btn">📝 Подати повідомлення</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- REQUESTS SECTION -->
+    <div id="section-requests" class="page-section" style="display:none;padding:1.5rem 0">
+        <h3 style="font-weight:700;margin-bottom:1.5rem">📋 Мої запити</h3>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Тип</th>
+                        <th>Опис</th>
+                        <th>Статус</th>
+                        <th>Дата</th>
+                    </tr>
+                </thead>
+                <tbody id="requests-tbody">
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:var(--text-muted)">Завантаження...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- PROFILE SECTION -->
+    <div id="section-profile" class="page-section" style="display:none;padding:1.5rem 0">
+        <h3 style="font-weight:700;margin-bottom:1.5rem">👤 Мій профіль</h3>
+        <div class="card" style="max-width:500px">
+            <div style="text-align:center;margin-bottom:1.5rem">
+                <div
+                    style="width:80px;height:80px;background:var(--grad-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2.5rem;margin:0 auto 1rem">
+                    👤</div>
+                <div style="font-weight:700;font-size:1.1rem" id="profile-name">...</div>
+                <div style="color:var(--text-secondary);font-size:0.85rem" id="profile-email">...</div>
+                <span class="badge badge-orange" style="margin-top:8px" id="profile-role">...</span>
+            </div>
+            <div class="divider"></div>
+            <div style="display:flex;flex-direction:column;gap:12px;font-size:0.9rem">
+                <div style="display:flex;justify-content:space-between"><span
+                        style="color:var(--text-secondary)">Зареєстровано</span><span id="profile-joined">...</span>
+                </div>
+                <div style="display:flex;justify-content:space-between"><span
+                        style="color:var(--text-secondary)">Останній вхід</span><span id="profile-last">...</span></div>
+            </div>
+        </div>
+    </div>
+    </main>
+    </div>
+
+    <button class="sos-btn" id="sos-btn">SOS!</button>
+    <div id="toast-container"></div>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        requireAuth(['user']);
+        const user = Auth.getUser();
+
+        const sections = ['overview', 'my-animals', 'report', 'requests', 'profile'];
+        function showSection(name) {
+            sections.forEach(s => {
+                document.getElementById(`section-${s}`).style.display = s === name ? 'block' : 'none';
+            });
+            document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
+            document.querySelector(`[href="#${name}"]`)?.classList.add('active');
+            const titles = { overview: '📊 Мій кабінет', 'my-animals': '🐾 Мої тварини', report: '📝 Повідомити', requests: '📋 Запити', profile: '👤 Профіль' };
+            document.getElementById('section-title').textContent = titles[name] || '';
+            if (name === 'my-animals') loadMyAnimals();
+            if (name === 'requests') loadRequests();
+            if (name === 'profile') loadProfile();
+        }
+
+        async function loadOverview() {
+            document.getElementById('welcome-name').textContent = user?.name || '';
+            document.getElementById('user-name').textContent = user?.name || '';
+            try {
+                const animals = await (await apiFetch('/animals')).json();
+                document.getElementById('my-reports').textContent = animals.filter(a => a.reporter_id === user.id).length;
+                const grid = document.getElementById('recent-animals-grid');
+                const recent = animals.slice(0, 6);
+                if (!recent.length) { grid.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🐾</div><div class="empty-state-desc">Поки немає тварин у базі</div></div>'; return; }
+                grid.innerHTML = recent.map(a => `
+      <div class="animal-card" onclick="window.location='/animals.html'">
+        <div class="animal-card-img-placeholder">${getSpeciesIcon(a.species)}</div>
+        <div class="animal-card-body">
+          <div class="animal-card-name">${a.name || 'Безіменна'}</div>
+          <div class="animal-card-meta">${a.location || '—'}</div>
+          <span class="badge ${getStatusBadgeClass(a.status)}">${getStatusName(a.status)}</span>
+        </div>
+      </div>`).join('');
+                const reqs = await (await apiFetch('/requests')).json();
+                document.getElementById('my-requests-count').textContent = reqs.length;
+                document.getElementById('resolved-count').textContent = reqs.filter(r => r.status === 'resolved').length;
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadMyAnimals() {
+            const grid = document.getElementById('my-animals-grid');
+            grid.innerHTML = '<div class="empty-state"><div class="spinner" style="margin:auto"></div></div>';
+            try {
+                const animals = await (await apiFetch('/animals')).json();
+                const mine = animals.filter(a => a.reporter_id === user.id);
+                if (!mine.length) { grid.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🐾</div><div class="empty-state-desc">Ви ще не повідомляли про тварин</div><a href="#report" class="btn btn-primary btn-sm" style="margin-top:1rem" onclick="showSection(\'report\')">Повідомити зараз</a></div>'; return; }
+                grid.innerHTML = mine.map(a => `
+      <div class="animal-card">
+        <div class="animal-card-img-placeholder">${getSpeciesIcon(a.species)}</div>
+        <div class="animal-card-body">
+          <div class="animal-card-name">${a.name || 'Безіменна'}</div>
+          <div class="animal-card-meta">${a.breed || a.species} • ${a.location || '—'}</div>
+          <span class="badge ${getStatusBadgeClass(a.status)}">${getStatusName(a.status)}</span>
+        </div>
+        <div class="animal-card-footer"><span style="font-size:0.8rem;color:var(--text-muted)">${formatDate(a.created_at)}</span></div>
+      </div>`).join('');
+            } catch { }
+        }
+
+        async function loadRequests() {
+            const tbody = document.getElementById('requests-tbody');
+            try {
+                const reqs = await (await apiFetch('/requests')).json();
+                if (!reqs.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:2rem">У вас немає запитів</td></tr>'; return; }
+                const typeNames = { report: 'Повідомлення', adopt: 'Усиновлення', foster: 'Тимчасовий дім', volunteer: 'Волонтерство', donate: 'Пожертва' };
+                const statusNames = { pending: 'Очікує', in_progress: 'В роботі', resolved: 'Вирішено', rejected: 'Відхилено' };
+                const statusBadge = { pending: 'badge-yellow', in_progress: 'badge-blue', resolved: 'badge-green', rejected: 'badge-red' };
+                tbody.innerHTML = reqs.map(r => `<tr><td><span class="badge badge-orange">${typeNames[r.type] || r.type}</span></td><td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${r.description}</td><td><span class="badge ${statusBadge[r.status] || 'badge-orange'}">${statusNames[r.status] || r.status}</span></td><td style="color:var(--text-secondary)">${formatDate(r.created_at)}</td></tr>`).join('');
+            } catch { }
+        }
+
+        async function loadProfile() {
+            try {
+                const u = await (await apiFetch('/auth/me')).json();
+                document.getElementById('profile-name').textContent = u.name;
+                document.getElementById('profile-email').textContent = u.email;
+                document.getElementById('profile-role').textContent = { user: 'Користувач', volunteer: 'Волонтер', admin: 'Адмін' }[u.role] || u.role;
+                document.getElementById('profile-joined').textContent = formatDate(u.created_at);
+                document.getElementById('profile-last').textContent = formatDate(u.last_login) || 'Зараз';
+            } catch { }
+        }
+
+        document.getElementById('report-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = document.getElementById('report-btn');
+            btn.disabled = true;
+            btn.textContent = 'Надсилання...';
+            try {
+                const fd = new FormData();
+                fd.append('species', document.getElementById('r-species').value);
+                fd.append('name', document.getElementById('r-name').value);
+                fd.append('breed', document.getElementById('r-breed').value);
+                fd.append('gender', document.getElementById('r-gender').value);
+                fd.append('location', document.getElementById('r-location').value);
+                fd.append('description', document.getElementById('r-desc').value);
+                // Also create a request
+                const res = await apiFetch('/animals', { method: 'POST', body: fd });
+                if (!res.ok) { const d = await res.json(); showToast(d.error, 'error'); btn.disabled = false; btn.textContent = '📝 Подати повідомлення'; return; }
+                const animalData = await res.json();
+                await apiFetch('/requests', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+                        type: 'report', description: document.getElementById('r-desc').value,
+                        animal_id: animalData.id, contact: document.getElementById('r-contact').value, location: document.getElementById('r-location').value
+                    })
+                });
+                showToast('Повідомлення надіслано! Волонтери зв\'яжуться з вами. 🐾', 'success');
+                document.getElementById('report-form').reset();
+                btn.disabled = false; btn.textContent = '📝 Подати повідомлення';
+                showSection('my-animals');
+            } catch (err) { showToast('Помилка: ' + err.message, 'error'); btn.disabled = false; btn.textContent = '📝 Подати повідомлення'; }
+        });
+
+        loadOverview();
+    </script>
+</body>
+
+</html>

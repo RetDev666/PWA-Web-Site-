@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🆘 SOS Допомога — Лапа Допомоги</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Лапа Допомоги">
+    <link rel="apple-touch-icon" href="/icons/icon-512.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <!-- /PWA -->
+    <link rel="stylesheet" href="/css/style.css?v=2">
+    <style>
+        .sos-hero {
+            background: linear-gradient(135deg, rgba(255, 71, 87, 0.15), rgba(255, 107, 53, 0.08));
+            border-bottom: 1px solid rgba(255, 71, 87, 0.3);
+            padding: 3rem 0 2rem;
+            text-align: center;
+        }
+
+        .sos-icon {
+            font-size: 4rem;
+            display: inline-block;
+            animation: sosBeat 1.5s ease-in-out infinite;
+        }
+
+        @keyframes sosBeat {
+
+            0%,
+            100% {
+                transform: scale(1)
+            }
+
+            50% {
+                transform: scale(1.15)
+            }
+        }
+
+        .geo-btn {
+            background: var(--bg-elevated);
+            border: 1.5px solid var(--border);
+            color: var(--text-primary);
+            padding: 10px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .geo-btn:hover {
+            border-color: var(--secondary);
+            color: var(--secondary);
+        }
+
+        .urgency-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        .urgency-option {
+            display: none;
+        }
+
+        .urgency-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 1rem;
+            background: var(--bg-elevated);
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: center;
+        }
+
+        .urgency-label:hover {
+            border-color: var(--border-accent);
+        }
+
+        .urgency-option:checked+.urgency-label {
+            border-color: var(--danger);
+            background: rgba(255, 71, 87, 0.08);
+        }
+
+        .success-screen {
+            display: none;
+            text-align: center;
+            padding: 3rem 2rem;
+        }
+
+        .success-screen.show {
+            display: block;
+        }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <a href="/" class="navbar-brand"><span class="logo-icon">🐾</span>
+            <div class="logo-text">Лапа <span>Допомоги</span></div>
+        </a>
+        <ul class="navbar-nav">
+            <li><a href="/">Головна</a></li>
+            <li><a href="/animals.html">Тварини</a></li>
+            <li><a href="/map.html">🗺️ Карта</a></li>
+            <li><a href="/sos.html" class="active">🆘 SOS</a></li>
+        </ul>
+        <div style="display:flex; align-items:center; gap:15px; margin-left:auto;">
+            <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+            <div class="navbar-actions" id="nav-actions"></div>
+        </div>
+    </nav>
+
+    <div class="page-wrapper">
+        <!-- SOS Hero -->
+        <div class="sos-hero">
+            <div class="sos-icon">🆘</div>
+            <h1 style="font-size:2rem;font-weight:900;margin:0.5rem 0">Екстрена допомога тварині</h1>
+            <p style="color:var(--text-secondary);max-width:500px;margin:0 auto">Знайшли тварину в небезпеці? Заповніть
+                форму — наші волонтери отримають сповіщення миттєво!</p>
+        </div>
+
+        <div class="container" style="max-width:700px;padding-top:3rem;padding-bottom:3rem">
+            <!-- Success Screen -->
+            <div class="success-screen" id="success-screen">
+                <div
+                    style="font-size:5rem;margin-bottom:1rem;animation:sosBeat 2s ease-in-out infinite;display:inline-block">
+                    ✅</div>
+                <h2 style="font-weight:800;margin-bottom:0.5rem">SOS запит надіслано!</h2>
+                <p style="color:var(--text-secondary);margin-bottom:2rem">Волонтери отримали ваш запит і зв'яжуться
+                    якнайшвидше. Дякуємо!</p>
+                <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+                    <a href="/animals.html" class="btn btn-primary">🐾 Переглянути тварин</a>
+                    <button class="btn btn-outline" onclick="resetForm()">📝 Подати ще один SOS</button>
+                </div>
+            </div>
+
+            <!-- SOS Form -->
+            <div id="sos-form-wrap">
+                <div class="card" style="margin-bottom:2rem;padding:1.5rem">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem">
+                        <div
+                            style="width:48px;height:48px;background:rgba(255,71,87,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.5rem">
+                            ❗</div>
+                        <div>
+                            <div style="font-weight:700">Необхідна авторизація</div>
+                            <div style="color:var(--text-secondary);font-size:0.85rem">Для подання SOS-запиту потрібно
+                                увійти або зареєструватись</div>
+                        </div>
+                        <a href="/login.html" class="btn btn-primary btn-sm" style="margin-left:auto"
+                            id="login-prompt-btn">Увійти</a>
+                    </div>
+                </div>
+
+                <form id="sos-form">
+                    <div style="margin-bottom:2rem">
+                        <div class="form-label" style="margin-bottom:0.75rem">⚡ Рівень терміновості</div>
+                        <div class="urgency-selector">
+                            <div>
+                                <input type="radio" name="urgency" id="urg-low" value="low" class="urgency-option">
+                                <label for="urg-low" class="urgency-label">
+                                    <span style="font-size:1.8rem">🟡</span>
+                                    <span style="font-weight:700">Звичайна</span>
+                                    <span style="font-size:0.75rem;color:var(--text-secondary)">Знайдена тварина</span>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="radio" name="urgency" id="urg-med" value="medium" class="urgency-option"
+                                    checked>
+                                <label for="urg-med" class="urgency-label">
+                                    <span style="font-size:1.8rem">🟠</span>
+                                    <span style="font-weight:700">Термінова</span>
+                                    <span style="font-size:0.75rem;color:var(--text-secondary)">Поранена тварина</span>
+                                </label>
+                            </div>
+                            <div>
+                                <input type="radio" name="urgency" id="urg-high" value="high" class="urgency-option">
+                                <label for="urg-high" class="urgency-label">
+                                    <span style="font-size:1.8rem">🔴</span>
+                                    <span style="font-weight:700">Критична</span>
+                                    <span style="font-size:0.75rem;color:var(--text-secondary)">Загроза життю</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-2" style="gap:1rem">
+                        <div class="form-group">
+                            <label class="form-label">Вид тварини *</label>
+                            <select class="form-control" id="sos-species" required>
+                                <option value="">Оберіть вид</option>
+                                <option value="dog">🐶 Собака</option>
+                                <option value="cat">🐱 Кіт/Кішка</option>
+                                <option value="bird">🐦 Птах</option>
+                                <option value="rabbit">🐰 Кролик</option>
+                                <option value="other">🦎 Інше</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Кличка (якщо відома)</label>
+                            <input type="text" class="form-control" id="sos-name" placeholder="Кличка чи опис">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">📍 Місце знахідки *</label>
+                        <div style="display:flex;gap:8px">
+                            <input type="text" class="form-control" id="sos-location"
+                                placeholder="Місто, вулиця, орієнтир" required>
+                            <button type="button" class="geo-btn" id="geo-btn" onclick="getLocation()">📡 GPS</button>
+                        </div>
+                        <div id="geo-status" style="font-size:0.8rem;margin-top:4px;color:var(--text-muted)"></div>
+                    </div>
+
+                    <input type="hidden" id="sos-lat">
+                    <input type="hidden" id="sos-lng">
+
+                    <div class="form-group">
+                        <label class="form-label">Опис ситуації *</label>
+                        <textarea class="form-control" id="sos-desc" rows="4"
+                            placeholder="Детально опишіть: стан тварини, що відбувається, особливі ознаки..."
+                            required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">📞 Контактний телефон</label>
+                        <input type="tel" class="form-control" id="sos-contact" placeholder="+380...">
+                    </div>
+
+                    <div
+                        style="background:rgba(255,71,87,0.08);border:1px solid rgba(255,71,87,0.2);border-radius:var(--radius-sm);padding:12px;margin-bottom:1.5rem;font-size:0.85rem;color:var(--text-secondary)">
+                        ⚠️ Якщо тварина знаходиться в безпосередній небезпеці (траса, пожежа, нападники) — спочатку
+                        подбайте про власну безпеку!
+                    </div>
+
+                    <div id="sos-error"
+                        style="background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.3);border-radius:var(--radius-sm);padding:10px 14px;color:var(--danger);font-size:0.85rem;margin-bottom:1rem;display:none">
+                    </div>
+
+                    <button type="submit" class="btn btn-danger btn-xl" style="width:100%" id="sos-submit">
+                        🆘 Надіслати SOS запит
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <script src="/js/paw-trail.js"></script>
+    <script src="/js/theme-toggle.js"></script>
+    <script src="/js/lightbox.js"></script>
+    <script src="/js/realtime.js"></script>
+    <script src="/js/pwa.js"></script>
+    <script src="/js/auth.js"></script>
+    <script>
+        const loginPromptCard = document.getElementById('login-prompt-btn')?.closest('.card');
+
+        function updateAuthUI() {
+            if (Auth.isLoggedIn()) {
+                loginPromptCard?.remove();
+                document.getElementById('sos-form').style.opacity = '1';
+                document.getElementById('sos-form').style.pointerEvents = 'all';
+            } else {
+                loginPromptCard?.style.setProperty('display', 'block');
+                document.getElementById('sos-form').style.opacity = '0.5';
+                document.getElementById('sos-form').style.pointerEvents = 'none';
+            }
+        }
+        updateAuthUI();
+
+        function getLocation() {
+            const btn = document.getElementById('geo-btn');
+            const status = document.getElementById('geo-status');
+            btn.textContent = '⏳ Визначаємо...';
+            btn.disabled = true;
+            if (!navigator.geolocation) { status.textContent = '❌ Геолокація недоступна в цьому браузері'; btn.textContent = '📡 GPS'; btn.disabled = false; return; }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('sos-lat').value = pos.coords.latitude;
+                    document.getElementById('sos-lng').value = pos.coords.longitude;
+                    document.getElementById('sos-location').value = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+                    status.textContent = '✅ Координати отримано успішно';
+                    status.style.color = 'var(--success)';
+                    btn.textContent = '✅ GPS';
+                    btn.disabled = false;
+                },
+                () => {
+                    status.textContent = '❌ Не вдалося отримати геолокацію. Введіть адресу вручну.';
+                    btn.textContent = '📡 GPS';
+                    btn.disabled = false;
+                },
+                { timeout: 10000 }
+            );
+        }
+
+        function resetForm() {
+            document.getElementById('success-screen').classList.remove('show');
+            document.getElementById('sos-form-wrap').style.display = 'block';
+            document.getElementById('sos-form').reset();
+        }
+
+        document.getElementById('sos-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!Auth.isLoggedIn()) { window.location.href = '/login.html'; return; }
+
+            const errEl = document.getElementById('sos-error');
+            errEl.style.display = 'none';
+            const btn = document.getElementById('sos-submit');
+            btn.disabled = true;
+            btn.textContent = '⏳ Надсилання...';
+
+            try {
+                const species = document.getElementById('sos-species').value;
+                const name = document.getElementById('sos-name').value;
+                const location = document.getElementById('sos-location').value;
+                const desc = document.getElementById('sos-desc').value;
+                const contact = document.getElementById('sos-contact').value;
+                const lat = document.getElementById('sos-lat').value;
+                const lng = document.getElementById('sos-lng').value;
+                const urgency = document.querySelector('input[name="urgency"]:checked').value;
+
+                // Add animal
+                const fd = new FormData();
+                fd.append('species', species);
+                if (name) fd.append('name', name);
+                fd.append('status', 'sos');
+                fd.append('location', location);
+                fd.append('description', `[${urgency.toUpperCase()}] ${desc}`);
+                if (lat) fd.append('latitude', lat);
+                if (lng) fd.append('longitude', lng);
+
+                const animalRes = await apiFetch('/animals', { method: 'POST', body: fd });
+                if (!animalRes.ok) { const d = await animalRes.json(); throw new Error(d.error); }
+                const animalData = await animalRes.json();
+
+                // Create SOS request
+                await apiFetch('/requests', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+                        type: 'report', description: `🆘 SOS! [${urgency}] ${desc}`,
+                        animal_id: animalData.id, contact, location
+                    })
+                });
+
+                document.getElementById('sos-form-wrap').style.display = 'none';
+                document.getElementById('success-screen').classList.add('show');
+            } catch (err) {
+                errEl.textContent = err.message || 'Помилка. Спробуйте ще раз.';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '🆘 Надіслати SOS запит';
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0f0f1a" rx="80"/>
+  <!-- Glow effect -->
+  <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#FF6B35" stop-opacity="0.25"/>
+    <stop offset="100%" stop-color="#0f0f1a" stop-opacity="0"/>
+  </radialGradient>
+  <circle cx="256" cy="256" r="220" fill="url(#glow)"/>
+  <!-- Paw print - main pad -->
+  <ellipse cx="256" cy="300" rx="80" ry="70" fill="#FF6B35"/>
+  <!-- Paw print - 4 toes -->
+  <ellipse cx="170" cy="220" rx="35" ry="42" fill="#FF6B35"/>
+  <ellipse cx="220" cy="188" rx="35" ry="42" fill="#FF6B35"/>
+  <ellipse cx="292" cy="188" rx="35" ry="42" fill="#FF6B35"/>
+  <ellipse cx="342" cy="220" rx="35" ry="42" fill="#FF6B35"/>
+  <!-- Inner shine -->
+  <ellipse cx="230" cy="280" rx="25" ry="20" fill="rgba(255,255,255,0.12)"/>
+</svg>
