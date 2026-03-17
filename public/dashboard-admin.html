@@ -208,7 +208,25 @@
 
             <!-- REQUESTS -->
             <div id="section-requests" class="page-section" style="display:none;padding:1.5rem 0">
-                <h3 style="font-weight:700;margin-bottom:1.5rem">📋 Всі запити</h3>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+                    <h3 style="font-weight:700">📋 Всі запити</h3>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <select class="form-control" id="req-filter-status" style="width:auto" onchange="loadAdminRequests()">
+                            <option value="">Всі статуси</option>
+                            <option value="pending">⏳ Очікує</option>
+                            <option value="in_progress">🔄 В роботі</option>
+                            <option value="resolved">✅ Вирішено</option>
+                            <option value="rejected">❌ Відхилено</option>
+                        </select>
+                        <select class="form-control" id="req-filter-type" style="width:auto" onchange="loadAdminRequests()">
+                            <option value="">Всі типи</option>
+                            <option value="report">📝 Повідомлення</option>
+                            <option value="adopt">🏠 Усиновлення</option>
+                            <option value="volunteer">💚 Волонтерство</option>
+                            <option value="donate">💰 Пожертва</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -218,6 +236,7 @@
                                 <th>Опис</th>
                                 <th>Статус</th>
                                 <th>Дата</th>
+                                <th>Дії</th>
                             </tr>
                         </thead>
                         <tbody id="admin-requests-tbody"></tbody>
@@ -461,17 +480,63 @@
             const tbody = document.getElementById('admin-requests-tbody');
             try {
                 const reqs = await (await apiFetch('/requests')).json();
+                const filterStatus = document.getElementById('req-filter-status')?.value || '';
+                const filterType = document.getElementById('req-filter-type')?.value || '';
+                let filtered = reqs;
+                if (filterStatus) filtered = filtered.filter(r => r.status === filterStatus);
+                if (filterType) filtered = filtered.filter(r => r.type === filterType);
                 const typeN = { report: '📝 Повідомлення', adopt: '🏠 Усиновлення', volunteer: '💚 Волонтерство', donate: '💰 Пожертва' };
                 const statN = { pending: 'Очікує', in_progress: 'В роботі', resolved: 'Вирішено', rejected: 'Відхилено' };
                 const statC = { pending: 'badge-yellow', in_progress: 'badge-blue', resolved: 'badge-green', rejected: 'badge-red' };
-                tbody.innerHTML = reqs.map(r => `<tr>
+                if (!filtered.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:2rem">Запитів не знайдено</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(r => {
+                    let actions = '';
+                    if (r.status === 'pending') {
+                        actions = `<div style="display:flex;gap:4px;flex-wrap:wrap">
+                            <button class="btn btn-success btn-sm" onclick="updateReqStatus('${r.id}','in_progress')" title="Прийняти в роботу">✅ Прийняти</button>
+                            <button class="btn btn-danger btn-sm" onclick="updateReqStatus('${r.id}','rejected')" title="Відхилити">❌</button>
+                        </div>`;
+                    } else if (r.status === 'in_progress') {
+                        actions = `<div style="display:flex;gap:4px;flex-wrap:wrap">
+                            <button class="btn btn-primary btn-sm" onclick="updateReqStatus('${r.id}','resolved')" title="Вирішено">✔️ Вирішено</button>
+                            <button class="btn btn-danger btn-sm" onclick="updateReqStatus('${r.id}','rejected')" title="Відхилити">❌</button>
+                        </div>`;
+                    } else {
+                        actions = `<span style="color:var(--text-muted);font-size:0.8rem">—</span>`;
+                    }
+                    return `<tr>
       <td><span class="badge badge-orange">${typeN[r.type] || r.type}</span></td>
       <td>${r.user_name || '—'}<br><span style="font-size:0.75rem;color:var(--text-muted)">${r.user_email || ''}</span></td>
-      <td style="max-width:250px;overflow:hidden;text-overflow:ellipsis">${r.description}</td>
+      <td style="max-width:250px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" title="${r.description}" onclick="this.style.whiteSpace=this.style.whiteSpace==='nowrap'?'normal':'nowrap'">${r.description}</div></td>
       <td><span class="badge ${statC[r.status]}">${statN[r.status]}</span></td>
-      <td style="color:var(--text-secondary)">${formatDate(r.created_at)}</td>
-    </tr>`).join('');
+      <td style="color:var(--text-secondary);font-size:0.85rem">${formatDate(r.created_at)}${r.updated_at && r.updated_at !== r.created_at ? '<br><span style="font-size:0.7rem;color:var(--text-muted)">Оновл: ' + formatDate(r.updated_at) + '</span>' : ''}</td>
+      <td>${actions}</td>
+    </tr>`;
+                }).join('');
             } catch { }
+        }
+
+        async function updateReqStatus(reqId, newStatus) {
+            const statusLabels = { in_progress: 'прийняти в роботу', resolved: 'позначити вирішеним', rejected: 'відхилити' };
+            if (!confirm(`Ви впевнені що хочете ${statusLabels[newStatus] || newStatus} цей запит?`)) return;
+            try {
+                const res = await apiFetch(`/requests/${reqId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: newStatus })
+                });
+                if (res.ok) {
+                    const toastMsg = { in_progress: 'Запит прийнято в роботу ✅', resolved: 'Запит вирішено ✔️', rejected: 'Запит відхилено ❌' };
+                    showToast(toastMsg[newStatus] || 'Оновлено', newStatus === 'rejected' ? 'warning' : 'success');
+                    loadAdminRequests();
+                } else {
+                    const d = await res.json();
+                    showToast(d.error || 'Помилка', 'error');
+                }
+            } catch (e) { showToast('Помилка мережі', 'error'); }
         }
 
         async function loadLogs() {

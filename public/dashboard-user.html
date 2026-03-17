@@ -88,6 +88,10 @@
                 </li>
                 <li><a href="#requests" onclick="showSection('requests')"><span class="nav-icon">📋</span> Мої
                         запити</a></li>
+                <li><a href="#notifications" onclick="showSection('notifications')"><span class="nav-icon">🔔</span>
+                        Сповіщення <span class="notif-sidebar-badge" id="notif-sidebar-badge"
+                            style="display:none;background:var(--danger);color:white;border-radius:50%;padding:1px 7px;font-size:0.7rem;margin-left:4px"></span></a>
+                </li>
             </ul>
             <div class="sidebar-section-label">Акаунт</div>
             <ul class="sidebar-nav">
@@ -108,6 +112,12 @@
                     <span class="badge badge-orange" id="user-role-badge">Користувач</span>
                     <span id="user-name" style="font-weight:600"></span>
                     <button class="theme-toggle-btn" aria-label="Toggle Theme">🌙</button>
+                    <div style="position:relative;cursor:pointer" onclick="showSection('notifications')"
+                        title="Сповіщення">
+                        <span style="font-size:1.4rem">🔔</span>
+                        <span id="notif-bell-count"
+                            style="display:none;position:absolute;top:-6px;right:-8px;background:var(--danger);color:white;border-radius:50%;width:20px;height:20px;font-size:0.7rem;font-weight:700;display:none;align-items:center;justify-content:center"></span>
+                    </div>
                     <div id="nav-actions"></div>
                 </div>
             </nav>
@@ -252,6 +262,20 @@
         </div>
     </div>
 
+    <!-- NOTIFICATIONS SECTION -->
+    <div id="section-notifications" class="page-section" style="display:none;padding:1.5rem 0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+            <h3 style="font-weight:700">🔔 Сповіщення</h3>
+            <button class="btn btn-ghost btn-sm" onclick="markAllRead()">✅ Позначити все прочитаним</button>
+        </div>
+        <div id="notifications-list">
+            <div class="empty-state">
+                <div class="empty-state-icon">🔔</div>
+                <div class="empty-state-desc">Завантаження...</div>
+            </div>
+        </div>
+    </div>
+
     <!-- PROFILE SECTION -->
     <div id="section-profile" class="page-section" style="display:none;padding:1.5rem 0">
         <h3 style="font-weight:700;margin-bottom:1.5rem">👤 Мій профіль</h3>
@@ -289,18 +313,20 @@
         requireAuth(['user']);
         const user = Auth.getUser();
 
-        const sections = ['overview', 'my-animals', 'report', 'requests', 'profile'];
+        const sections = ['overview', 'my-animals', 'likes', 'report', 'requests', 'profile', 'notifications'];
         function showSection(name) {
             sections.forEach(s => {
-                document.getElementById(`section-${s}`).style.display = s === name ? 'block' : 'none';
+                const el = document.getElementById(`section-${s}`);
+                if (el) el.style.display = s === name ? 'block' : 'none';
             });
             document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
             document.querySelector(`[href="#${name}"]`)?.classList.add('active');
-            const titles = { overview: '📊 Мій кабінет', 'my-animals': '🐾 Мої тварини', report: '📝 Повідомити', requests: '📋 Запити', profile: '👤 Профіль' };
+            const titles = { overview: '📊 Мій кабінет', 'my-animals': '🐾 Мої тварини', likes: '💖 Симпатії', report: '📝 Повідомити', requests: '📋 Запити', profile: '👤 Профіль', notifications: '🔔 Сповіщення' };
             document.getElementById('section-title').textContent = titles[name] || '';
             if (name === 'my-animals') loadMyAnimals();
             if (name === 'requests') loadRequests();
             if (name === 'profile') loadProfile();
+            if (name === 'notifications') loadNotifications();
         }
 
         async function loadOverview() {
@@ -401,6 +427,93 @@
         });
 
         loadOverview();
+
+        // --- Notifications ---
+        let userNotifications = [];
+        async function loadNotifications() {
+            const list = document.getElementById('notifications-list');
+            try {
+                const notifs = await (await apiFetch('/notifications')).json();
+                userNotifications = notifs;
+                updateNotifBadge();
+                if (!notifs.length) {
+                    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔔</div><div class="empty-state-desc">Сповіщень немає</div></div>';
+                    return;
+                }
+                const typeIcons = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '❌' };
+                list.innerHTML = notifs.map(n => `
+                    <div class="card" style="padding:1rem 1.25rem;margin-bottom:0.75rem;border-left:4px solid var(--${n.type === 'success' ? 'success' : n.type === 'warning' ? 'warning' : 'info'});opacity:${n.is_read ? '0.6' : '1'};transition:var(--transition)">
+                        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+                            <div>
+                                <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px">${typeIcons[n.type] || '📨'} ${n.title}</div>
+                                <div style="color:var(--text-secondary);font-size:0.9rem">${n.message}</div>
+                                <div style="color:var(--text-muted);font-size:0.75rem;margin-top:6px">${formatDate(n.created_at)}</div>
+                            </div>
+                            ${!n.is_read ? `<button class="btn btn-ghost btn-sm" onclick="markNotifRead('${n.id}', this)" title="Позначити прочитаним">✔️</button>` : '<span style="color:var(--text-muted);font-size:0.75rem">Прочитано</span>'}
+                        </div>
+                    </div>
+                `).join('');
+            } catch { list.innerHTML = '<div class="empty-state"><div class="empty-state-desc">Помилка завантаження</div></div>'; }
+        }
+
+        async function markNotifRead(notifId, btn) {
+            await apiFetch(`/notifications/${notifId}/read`, { method: 'PATCH' });
+            if (btn) btn.closest('.card').style.opacity = '0.6';
+            userNotifications = userNotifications.map(n => n.id === notifId ? { ...n, is_read: 1 } : n);
+            updateNotifBadge();
+        }
+
+        async function markAllRead() {
+            await apiFetch('/notifications/read-all', { method: 'PATCH' });
+            userNotifications = userNotifications.map(n => ({ ...n, is_read: 1 }));
+            updateNotifBadge();
+            loadNotifications();
+            showToast('Всі сповіщення позначено прочитаними', 'success');
+        }
+
+        function updateNotifBadge() {
+            const unread = userNotifications.filter(n => !n.is_read).length;
+            const bell = document.getElementById('notif-bell-count');
+            const sidebarBadge = document.getElementById('notif-sidebar-badge');
+            if (bell) {
+                bell.style.display = unread > 0 ? 'flex' : 'none';
+                bell.textContent = unread > 9 ? '9+' : unread;
+            }
+            if (sidebarBadge) {
+                sidebarBadge.style.display = unread > 0 ? 'inline' : 'none';
+                sidebarBadge.textContent = unread;
+            }
+        }
+
+        // Load notifications on page load to show badge
+        (async () => {
+            try {
+                const notifs = await (await apiFetch('/notifications')).json();
+                userNotifications = notifs;
+                updateNotifBadge();
+            } catch { }
+        })();
+
+        // --- WebSocket Real-time ---
+        if (typeof io !== 'undefined' && user?.id) {
+            const socket = io();
+            socket.emit('join', user.id);
+
+            socket.on('notification', (data) => {
+                userNotifications.unshift({ ...data, is_read: 0 });
+                updateNotifBadge();
+                showToast(`${data.title}: ${data.message}`, data.type || 'info');
+                // Reload notifications section if open
+                const notifSection = document.getElementById('section-notifications');
+                if (notifSection && notifSection.style.display !== 'none') loadNotifications();
+            });
+
+            socket.on('request_updated', (data) => {
+                // Refresh requests table if visible
+                const reqSection = document.getElementById('section-requests');
+                if (reqSection && reqSection.style.display !== 'none') loadRequests();
+            });
+        }
     </script>
 </body>
 

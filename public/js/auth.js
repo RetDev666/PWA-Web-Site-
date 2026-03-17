@@ -253,4 +253,14 @@ document.addEventListener('DOMContentLoaded', () => {
     initNavbar();
     initSOSButton();
     initAOS();
+    // Request Push Notification permission and subscribe
+    if ('Notification' in window && Notification.permission !== 'granted') {
+        Notification.requestPermission().then(p => {
+            if (p === 'granted') {
+                window.subscribeToPush();
+            }
+        });
+    } else if (Notification.permission === 'granted') {
+        window.subscribeToPush();
+    }
 });

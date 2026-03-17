@@ -18,8 +18,17 @@ const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 // --- Web Push Setup ---
-// Generating demo VAPID keys on the fly. In production, these should be saved and loaded from env.
-const vapidKeys = webPush.generateVAPIDKeys();
+// Persistent VAPID keys: save once, reuse forever
+const VAPID_FILE = path.join(__dirname, 'vapid-keys.json');
+let vapidKeys;
+if (fs.existsSync(VAPID_FILE)) {
+    vapidKeys = JSON.parse(fs.readFileSync(VAPID_FILE, 'utf8'));
+    console.log('🔑 VAPID ключі завантажено з файлу');
+} else {
+    vapidKeys = webPush.generateVAPIDKeys();
+    fs.writeFileSync(VAPID_FILE, JSON.stringify(vapidKeys, null, 2));
+    console.log('🔑 Нові VAPID ключі згенеровано та збережено');
+}
 webPush.setVapidDetails('mailto:admin@lapa.ua', vapidKeys.publicKey, vapidKeys.privateKey);
 
 const PORT = process.env.PORT || 3000;
@@ -146,6 +155,7 @@ app.get('/api/auth/me', authMiddleware, (req, res) => {
 
 // --- Web Push Subscription ---
 app.get('/api/push/vapid-public-key', (req, res) => {
+    res.type('text/plain');
     res.send(vapidKeys.publicKey);
 });
 
@@ -161,13 +171,25 @@ function sendPushToAllAdminsAndVolunteers(payload) {
         try {
             const sub = JSON.parse(u.push_sub);
             webPush.sendNotification(sub, JSON.stringify(payload)).catch(e => {
-                // Subscription might be invalid/expired, could remove it here
                 if (e.statusCode === 410 || e.statusCode === 404) {
                     db.prepare('UPDATE users SET push_sub = NULL WHERE push_sub = ?').run(u.push_sub);
                 }
             });
         } catch (e) { }
     });
+}
+
+function sendPushToUser(userId, payload) {
+    const user = db.prepare('SELECT push_sub FROM users WHERE id = ? AND push_sub IS NOT NULL').get(userId);
+    if (!user || !user.push_sub) return;
+    try {
+        const sub = JSON.parse(user.push_sub);
+        webPush.sendNotification(sub, JSON.stringify(payload)).catch(e => {
+            if (e.statusCode === 410 || e.statusCode === 404) {
+                db.prepare('UPDATE users SET push_sub = NULL WHERE id = ?').run(userId);
+            }
+        });
+    } catch (e) { }
 }
 
 // ─── USERS (Admin) ────────────────────────────────────────────────────────────
@@ -345,6 +367,8 @@ app.post('/api/requests', authMiddleware, (req, res) => {
 
 app.patch('/api/requests/:id', authMiddleware, requireRole('admin', 'volunteer'), (req, res) => {
     const { status, volunteer_id } = req.body;
+    const request = db.prepare('SELECT * FROM requests WHERE id = ?').get(req.params.id);
+    if (!request) return res.status(404).json({ error: 'Запит не знайдено' });
     const upd = [];
     const vals = [];
     if (status) { upd.push('status=?'); vals.push(status); }
@@ -355,7 +379,32 @@ app.patch('/api/requests/:id', authMiddleware, requireRole('admin', 'volunteer')
     upd.push('updated_at=datetime(\'now\')');
     vals.push(req.params.id);
     db.prepare(`UPDATE requests SET ${upd.join(',')} WHERE id=?`).run(...vals);
-    res.json({ message: 'Оновлено' });
+    logAction(req.user.id, 'update_request', `id:${req.params.id} status:${status}`, req.ip);
+
+    // Send notification to the user who created the request
+    if (status && request.user_id) {
+        const statusNames = { pending: 'Очікує', in_progress: 'Прийнято в роботу ✅', resolved: 'Вирішено ✔️', rejected: 'Відхилено ❌' };
+        const notifTitle = '📋 Оновлення запиту';
+        const notifMessage = `Ваш запит було оновлено: ${statusNames[status] || status}`;
+        const notifType = status === 'rejected' ? 'warning' : status === 'resolved' ? 'success' : 'info';
+        const notifId = uuidv4();
+        db.prepare('INSERT INTO notifications (id, user_id, title, message, type) VALUES (?,?,?,?,?)')
+            .run(notifId, request.user_id, notifTitle, notifMessage, notifType);
+        // Emit real-time notification to the user
+        io.to(`user_${request.user_id}`).emit('notification', {
+            id: notifId, title: notifTitle, message: notifMessage, type: notifType, created_at: new Date().toISOString()
+        });
+        io.to(`user_${request.user_id}`).emit('request_updated', { id: req.params.id, status });
+        // Send native Web Push notification to the user
+        sendPushToUser(request.user_id, {
+            title: notifTitle,
+            body: notifMessage,
+            url: '/dashboard-user.html'
+        });
+    }
+
+    const updatedRequest = db.prepare('SELECT r.*, u.name as user_name, u.email as user_email FROM requests r LEFT JOIN users u ON r.user_id=u.id WHERE r.id=?').get(req.params.id);
+    res.json({ message: 'Оновлено', request: updatedRequest });
 });
 
 // ─── STATS ────────────────────────────────────────────────────────────────────
@@ -380,6 +429,11 @@ app.patch('/api/notifications/:id/read', authMiddleware, (req, res) => {
     res.json({ message: 'ok' });
 });
 
+app.patch('/api/notifications/read-all', authMiddleware, (req, res) => {
+    db.prepare('UPDATE notifications SET is_read=1 WHERE user_id=?').run(req.user.id);
+    res.json({ message: 'ok' });
+});
+
 // ─── LOGS (Admin) ─────────────────────────────────────────────────────────────
 app.get('/api/logs', authMiddleware, requireRole('admin'), (req, res) => {
     const logs = db.prepare('SELECT l.*, u.name as user_name FROM logs l LEFT JOIN users u ON l.user_id=u.id ORDER BY l.created_at DESC LIMIT 100').all();
@@ -398,9 +452,11 @@ app.post('/api/donate', authMiddleware, (req, res) => {
 // Fallback to index
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-// WebSocket connection handling
+// WebSocket connection handling — user rooms for targeted notifications
 io.on('connection', (socket) => {
-    // We can handle specific socket events if needed
+    socket.on('join', (userId) => {
+        if (userId) socket.join(`user_${userId}`);
+    });
 });
 
 server.listen(PORT, () => {

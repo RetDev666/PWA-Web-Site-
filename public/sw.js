@@ -95,22 +95,49 @@ self.addEventListener('fetch', (event) => {
     );
 });
 
-// ─── Push Notifications (future) ─────────────────────────────────────────────
+// ─── Push Notifications ──────────────────────────────────────────────────────
 self.addEventListener('push', (event) => {
     if (!event.data) return;
-    const data = event.data.json();
+    let data;
+    try { data = event.data.json(); } catch { data = { title: 'Лапа Допомоги', body: event.data.text() }; }
+
+    const options = {
+        body: data.body || '',
+        icon: '/icons/icon-512.png',
+        badge: '/icons/icon-512.png',
+        data: { url: data.url || '/' },
+        vibrate: [200, 100, 200],
+        tag: data.tag || 'lapa-notification',
+        renotify: true,
+        requireInteraction: data.requireInteraction || false,
+        actions: [
+            { action: 'open', title: '🐾 Відкрити' },
+            { action: 'close', title: 'Закрити' }
+        ]
+    };
+
     event.waitUntil(
-        self.registration.showNotification(data.title || 'Лапа Допомоги', {
-            body: data.body || '',
-            icon: '/icons/icon-192.png',
-            badge: '/icons/icon-192.png',
-            data: { url: data.url || '/' },
-            vibrate: [200, 100, 200],
-        })
+        self.registration.showNotification(data.title || 'Лапа Допомоги', options)
     );
 });
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    event.waitUntil(clients.openWindow(event.notification.data?.url || '/'));
+    const url = event.notification.data?.url || '/';
+
+    if (event.action === 'close') return;
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+            // Focus existing window if available
+            for (const client of windowClients) {
+                if (client.url.includes(self.location.origin) && 'focus' in client) {
+                    client.navigate(url);
+                    return client.focus();
+                }
+            }
+            // Otherwise open a new one
+            return clients.openWindow(url);
+        })
+    );
 });
